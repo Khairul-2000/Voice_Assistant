@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Voice Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-gradient-start: #e8f4fc;
+            --bg-gradient-end: #f5fafd;
+            --blob-light: #d4efff;
+            --blob-medium: #7dd3fc;
+            --blob-deep: #38bdf8;
+            --blob-accent: #0ea5e9;
+            --shadow-soft: rgba(56, 189, 248, 0.15);
+            --text-muted: #64748b;
+            --text-dark: #1e293b;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* Ambient background clouds */
+        .ambient-bg {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .cloud {
+            position: absolute;
+            background: radial-gradient(ellipse at center, rgba(255,255,255,0.8) 0%, transparent 70%);
+            border-radius: 50%;
+            filter: blur(40px);
+        }
+
+        .cloud-1 {
+            width: 400px;
+            height: 200px;
+            top: -50px;
+            right: -100px;
+            animation: float-cloud 20s ease-in-out infinite;
+        }
+
+        .cloud-2 {
+            width: 300px;
+            height: 150px;
+            bottom: 100px;
+            left: -80px;
+            animation: float-cloud 25s ease-in-out infinite reverse;
+        }
+
+        .cloud-3 {
+            width: 250px;
+            height: 120px;
+            top: 40%;
+            right: -60px;
+            animation: float-cloud 18s ease-in-out infinite 2s;
+        }
+
+        @keyframes float-cloud {
+            0%, 100% { transform: translateY(0) translateX(0); }
+            50% { transform: translateY(20px) translateX(10px); }
+        }
+
+        /* Phone frame */
+        .phone-frame {
+            width: 375px;
+            height: 812px;
+            background: #fff;
+            border-radius: 50px;
+            position: relative;
+            box-shadow: 
+                0 50px 100px -20px rgba(0, 0, 0, 0.15),
+                0 30px 60px -30px rgba(0, 0, 0, 0.2),
+                inset 0 0 0 12px #1a1a1a;
+            overflow: hidden;
+        }
+
+        /* Dynamic Island */
+        .dynamic-island {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 34px;
+            background: #1a1a1a;
+            border-radius: 20px;
+            z-index: 100;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .dynamic-island.expanded {
+            width: 200px;
+            height: 40px;
+        }
+
+        .dynamic-island .status-indicator {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            transition: all 0.3s ease;
+        }
+
+        .dynamic-island.connected .status-indicator {
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        .dynamic-island.error .status-indicator {
+            background: var(--error);
+            box-shadow: 0 0 10px var(--error);
+        }
+
+        /* Status bar */
+        .status-bar {
+            position: absolute;
+            top: 16px;
+            left: 0;
+            right: 0;
+            padding: 0 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 50;
+        }
+
+        .time {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+        }
+
+        .status-icons {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-icons svg {
+            height: 12px;
+        }
+
+        /* Settings icon */
+        .settings-btn {
+            position: absolute;
+            top: 70px;
+            right: 24px;
+            width: 40px;
+            height: 40px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.4;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+        }
+
+        .settings-btn:hover {
+            opacity: 0.7;
+        }
+
+        .settings-btn svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        /* Settings panel */
+        .settings-panel {
+            position: absolute;
+            top: 70px;
+            right: 24px;
+            width: 280px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            padding: 20px;
+            z-index: 100;
+            opacity: 0;
+            transform: translateY(-10px) scale(0.95);
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .settings-panel.visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        .settings-panel h3 {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-dark);
+            margin-bottom: 16px;
+        }
+
+        .setting-item {
+            margin-bottom: 16px;
+        }
+
+        .setting-item label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .setting-item input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 13px;
+            transition: border-color 0.2s ease;
+        }
+
+        .setting-item input:focus {
+            outline: none;
+            border-color: var(--blob-accent);
+        }
+
+        .setting-item select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 13px;
+            background: white;
+            cursor: pointer;
+        }
+
+        /* Main content */
+        .content {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 100px 24px 120px;
+        }
+
+        /* Voice orb container */
+        .orb-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* The main organic blob */
+        .voice-orb {
+            position: relative;
+            width: 140px;
+            height: 140px;
+            transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+
+        .voice-orb:hover {
+            transform: scale(1.02);
+        }
+
+        .voice-orb.listening {
+            transform: scale(1.15);
+        }
+
+        .voice-orb.speaking {
+            transform: scale(1.1);
+        }
+
+        .voice-orb.processing {
+            transform: scale(1.05);
+        }
+
+        /* SVG blob layers */
+        .blob-layer {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+        }
+
+        .blob-base {
+            background: linear-gradient(
+                180deg,
+                var(--blob-light) 0%,
+                var(--blob-medium) 50%,
+                var(--blob-deep) 100%
+            );
+            filter: blur(1px);
+            animation: morph-base 8s ease-in-out infinite;
+        }
+
+        .voice-orb.processing .blob-base {
+            animation: morph-base 2s ease-in-out infinite;
+        }
+
+        .blob-highlight {
+            background: radial-gradient(
+                ellipse 60% 40% at 30% 30%,
+                rgba(255, 255, 255, 0.9) 0%,
+                transparent 60%
+            );
+            animation: morph-highlight 6s ease-in-out infinite reverse;
+        }
+
+        .blob-wave {
+            background: linear-gradient(
+                180deg,
+                transparent 0%,
+                transparent 45%,
+                var(--blob-accent) 50%,
+                var(--blob-deep) 55%,
+                transparent 60%,
+                transparent 100%
+            );
+            opacity: 0.7;
+            animation: wave-motion 3s ease-in-out infinite;
+        }
+
+        .voice-orb.speaking .blob-wave {
+            animation: wave-motion 0.8s ease-in-out infinite;
+        }
+
+        .blob-shimmer {
+            background: linear-gradient(
+                135deg,
+                transparent 0%,
+                rgba(255, 255, 255, 0.4) 50%,
+                transparent 100%
+            );
+            animation: shimmer 4s ease-in-out infinite;
+        }
+
+        /* Glow effect */
+        .orb-glow {
+            position: absolute;
+            inset: -20px;
+            background: radial-gradient(
+                circle at center,
+                var(--shadow-soft) 0%,
+                transparent 70%
+            );
+            opacity: 0.5;
+            animation: pulse-glow 4s ease-in-out infinite;
+            transition: opacity 0.5s ease;
+        }
+
+        .voice-orb.listening .orb-glow,
+        .voice-orb.speaking .orb-glow {
+            opacity: 1;
+        }
+
+        /* Ripple effects for listening */
+        .ripple {
+            position: absolute;
+            inset: 0;
+            border: 2px solid var(--blob-medium);
+            border-radius: 50%;
+            opacity: 0;
+            transform: scale(1);
+        }
+
+        .voice-orb.listening .ripple {
+            animation: ripple-expand 1.5s ease-out infinite;
+        }
+
+        .ripple:nth-child(2) { animation-delay: 0.5s; }
+        .ripple:nth-child(3) { animation-delay: 1s; }
+
+        /* Sound wave visualization */
+        .sound-waves {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .voice-orb.speaking .sound-waves {
+            opacity: 1;
+        }
+
+        .wave-bar {
+            width: 4px;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 2px;
+            animation: sound-wave 0.5s ease-in-out infinite alternate;
+        }
+
+        .wave-bar:nth-child(1) { animation-delay: 0s; height: 15px; }
+        .wave-bar:nth-child(2) { animation-delay: 0.1s; height: 25px; }
+        .wave-bar:nth-child(3) { animation-delay: 0.2s; height: 35px; }
+        .wave-bar:nth-child(4) { animation-delay: 0.3s; height: 25px; }
+        .wave-bar:nth-child(5) { animation-delay: 0.4s; height: 15px; }
+
+        /* Processing spinner */
+        .processing-spinner {
+            position: absolute;
+            inset: -5px;
+            border: 2px solid transparent;
+            border-top-color: var(--blob-accent);
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .voice-orb.processing .processing-spinner {
+            opacity: 1;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Status text */
+        .status-text {
+            margin-top: 40px;
+            font-size: 16px;
+            color: var(--text-muted);
+            font-weight: 400;
+            letter-spacing: 0.3px;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.4s ease;
+            text-align: center;
+        }
+
+        .status-text.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Transcript display */
+        .transcript-container {
+            margin-top: 20px;
+            max-width: 300px;
+            min-height: 50px;
+            max-height: 200px;
+            overflow-y: auto;
+            text-align: center;
+        }
+
+        .transcript {
+            font-size: 14px;
+            color: #334155;
+            line-height: 1.6;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.4s ease 0.1s;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.7);
+            border-radius: 12px;
+            margin-bottom: 8px;
+        }
+
+        .transcript.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .transcript.user {
+            background: rgba(56, 189, 248, 0.1);
+            border-left: 3px solid var(--blob-accent);
+            text-align: left;
+        }
+
+        .transcript.assistant {
+            background: rgba(255,255,255,0.9);
+            border-left: 3px solid var(--success);
+            text-align: left;
+        }
+
+        .transcript-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        /* Bottom controls */
+        .controls {
+            position: absolute;
+            bottom: 50px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 80px;
+            padding: 0 40px;
+        }
+
+        .control-btn {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .control-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(255,255,255,0.2) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .control-btn:hover::before {
+            opacity: 1;
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .mic-btn {
+            background: #f1f5f9;
+            box-shadow: 
+                0 4px 15px rgba(0, 0, 0, 0.08),
+                0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .mic-btn:hover:not(:disabled) {
+            transform: scale(1.08);
+            box-shadow: 
+                0 8px 25px rgba(0, 0, 0, 0.12),
+                0 2px 5px rgba(0, 0, 0, 0.08);
+        }
+
+        .mic-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .mic-btn.active {
+            background: linear-gradient(135deg, var(--blob-medium) 0%, var(--blob-accent) 100%);
+            box-shadow: 
+                0 8px 30px rgba(14, 165, 233, 0.4),
+                0 2px 5px rgba(0, 0, 0, 0.1);
+            animation: pulse-mic 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse-mic {
+            0%, 100% { box-shadow: 0 8px 30px rgba(14, 165, 233, 0.4); }
+            50% { box-shadow: 0 8px 40px rgba(14, 165, 233, 0.6); }
+        }
+
+        .mic-btn.active svg {
+            color: white;
+        }
+
+        .mic-btn svg {
+            width: 24px;
+            height: 24px;
+            color: #475569;
+            transition: color 0.3s ease;
+        }
+
+        .close-btn {
+            background: #f1f5f9;
+            box-shadow: 
+                0 4px 15px rgba(0, 0, 0, 0.08),
+                0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .close-btn:hover {
+            transform: scale(1.08);
+            background: #fee2e2;
+        }
+
+        .close-btn:hover svg {
+            color: #ef4444;
+        }
+
+        .close-btn svg {
+            width: 20px;
+            height: 20px;
+            color: #475569;
+            transition: color 0.3s ease;
+        }
+
+        /* Home indicator */
+        .home-indicator {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 134px;
+            height: 5px;
+            background: #1a1a1a;
+            border-radius: 3px;
+        }
+
+        /* Connection status toast */
+        .toast {
+            position: absolute;
+            top: 120px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            font-size: 13px;
+            color: var(--text-dark);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+            z-index: 50;
+        }
+
+        .toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.error {
+            background: #fef2f2;
+            color: var(--error);
+        }
+
+        .toast.success {
+            background: #f0fdf4;
+            color: var(--success);
+        }
+
+        /* Animations */
+        @keyframes morph-base {
+            0%, 100% {
+                border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%;
+                transform: rotate(0deg);
+            }
+            25% {
+                border-radius: 50% 50% 40% 60% / 40% 60% 40% 60%;
+            }
+            50% {
+                border-radius: 38% 62% 50% 50% / 55% 35% 65% 45%;
+                transform: rotate(10deg);
+            }
+            75% {
+                border-radius: 55% 45% 60% 40% / 50% 50% 50% 50%;
+            }
+        }
+
+        @keyframes morph-highlight {
+            0%, 100% {
+                border-radius: 45% 55% 65% 35% / 40% 50% 50% 60%;
+                transform: rotate(0deg) scale(0.95);
+            }
+            50% {
+                border-radius: 55% 45% 45% 55% / 55% 40% 60% 45%;
+                transform: rotate(-5deg) scale(0.98);
+            }
+        }
+
+        @keyframes wave-motion {
+            0%, 100% {
+                transform: translateY(30px) scaleY(0.8);
+                opacity: 0.5;
+            }
+            50% {
+                transform: translateY(-20px) scaleY(1.2);
+                opacity: 0.8;
+            }
+        }
+
+        @keyframes shimmer {
+            0%, 100% {
+                transform: translateX(-100%) rotate(45deg);
+                opacity: 0;
+            }
+            50% {
+                transform: translateX(100%) rotate(45deg);
+                opacity: 0.6;
+            }
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 0.5;
+            }
+            50% {
+                transform: scale(1.1);
+                opacity: 0.7;
+            }
+        }
+
+        @keyframes ripple-expand {
+            0% {
+                transform: scale(1);
+                opacity: 0.6;
+            }
+            100% {
+                transform: scale(1.8);
+                opacity: 0;
+            }
+        }
+
+        @keyframes sound-wave {
+            0% { transform: scaleY(0.5); }
+            100% { transform: scaleY(1.2); }
+        }
+
+        /* Responsive */
+        @media (max-width: 420px) {
+            .phone-frame {
+                width: 100%;
+                height: 100vh;
+                border-radius: 0;
+                box-shadow: none;
+            }
+            
+            .dynamic-island {
+                top: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Ambient background -->
+    <div class="ambient-bg">
+        <div class="cloud cloud-1"></div>
+        <div class="cloud cloud-2"></div>
+        <div class="cloud cloud-3"></div>
+    </div>
+
+    <!-- Phone frame -->
+    <div class="phone-frame">
+        <!-- Dynamic Island -->
+        <div class="dynamic-island" id="dynamicIsland">
+            <div class="status-indicator"></div>
+        </div>
+
+        <!-- Status bar -->
+        <div class="status-bar">
+            <span class="time" id="timeDisplay">11:30</span>
+            <div class="status-icons">
+                <svg viewBox="0 0 18 12" fill="currentColor">
+                    <rect x="0" y="5" width="3" height="7" rx="0.5"/>
+                    <rect x="4" y="3" width="3" height="9" rx="0.5"/>
+                    <rect x="8" y="1" width="3" height="11" rx="0.5"/>
+                    <rect x="12" y="0" width="3" height="12" rx="0.5"/>
+                </svg>
+                <svg viewBox="0 0 16 12" fill="currentColor">
+                    <path d="M8 2.4c2.7 0 5.2 1.1 7 2.9l-1.4 1.4c-1.4-1.4-3.4-2.3-5.6-2.3s-4.2.9-5.6 2.3L1 5.3c1.8-1.8 4.3-2.9 7-2.9zm0 3c1.8 0 3.4.7 4.6 1.9l-1.4 1.4c-.8-.8-1.9-1.3-3.2-1.3s-2.4.5-3.2 1.3L3.4 7.3c1.2-1.2 2.8-1.9 4.6-1.9zm0 3c.9 0 1.7.4 2.2.9L8 12l-2.2-2.7c.5-.5 1.3-.9 2.2-.9z"/>
+                </svg>
+                <svg viewBox="0 0 25 12" fill="currentColor">
+                    <rect x="0" y="0" width="22" height="12" rx="3" stroke="currentColor" stroke-width="1" fill="none"/>
+                    <rect x="2" y="2" width="17" height="8" rx="1.5"/>
+                    <rect x="23" y="3.5" width="2" height="5" rx="1"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- Settings button -->
+        <button class="settings-btn" id="settingsBtn" aria-label="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M4 6h16M4 12h16M4 18h16"/>
+                <circle cx="8" cy="6" r="2" fill="currentColor"/>
+                <circle cx="16" cy="12" r="2" fill="currentColor"/>
+                <circle cx="10" cy="18" r="2" fill="currentColor"/>
+            </svg>
+        </button>
+
+        <!-- Settings panel -->
+        <div class="settings-panel" id="settingsPanel">
+            <h3>Settings</h3>
+            <div class="setting-item">
+                <label>Server URL</label>
+                <input type="text" id="serverUrl" value="http://localhost:8000" placeholder="http://localhost:8000">
+            </div>
+            <div class="setting-item">
+                <label>Voice</label>
+                <select id="voiceSelect">
+                    <option value="pNInz6obpgDQGcFmaJgB">Adam</option>
+                    <option value="21m00Tcm4TlvDq8ikWAM">Rachel</option>
+                    <option value="AZnzlk1XvdvUeBnXmlld">Domi</option>
+                    <option value="EXAVITQu4vr4xnSDxMaL">Bella</option>
+                    <option value="ErXwobaYiN019PkySvjV">Antoni</option>
+                    <option value="MF3mGyEYCl7XYWbV9V6O">Elli</option>
+                    <option value="TxGEqnHWrfWFTfGW9XjX">Josh</option>
+                    <option value="VR6AewLTigWG4xSOukaG">Arnold</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Toast notification -->
+        <div class="toast" id="toast"></div>
+
+        <!-- Main content -->
+        <div class="content">
+            <div class="orb-container">
+                <div class="orb-glow"></div>
+                <div class="voice-orb" id="voiceOrb">
+                    <div class="blob-layer blob-base"></div>
+                    <div class="blob-layer blob-wave"></div>
+                    <div class="blob-layer blob-highlight"></div>
+                    <div class="blob-layer blob-shimmer"></div>
+                    <div class="ripple"></div>
+                    <div class="ripple"></div>
+                    <div class="ripple"></div>
+                    <div class="processing-spinner"></div>
+                    <div class="sound-waves">
+                        <div class="wave-bar"></div>
+                        <div class="wave-bar"></div>
+                        <div class="wave-bar"></div>
+                        <div class="wave-bar"></div>
+                        <div class="wave-bar"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <p class="status-text visible" id="statusText">Tap the microphone to start</p>
+            
+            <div class="transcript-container" id="transcriptContainer">
+                <!-- Transcripts will be added here -->
+            </div>
+        </div>
+
+        <!-- Bottom controls -->
+        <div class="controls">
+            <button class="control-btn mic-btn" id="micBtn" aria-label="Microphone">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z"/>
+                    <path d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
+                </svg>
+            </button>
+            <button class="control-btn close-btn" id="closeBtn" aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                    <path d="M18 6L6 18M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Home indicator -->
+        <div class="home-indicator"></div>
+    </div>
+
+    <script>
+        // ============ Configuration ============
+        const config = {
+            serverUrl: 'http://localhost:8000',
+            voiceId: 'pNInz6obpgDQGcFmaJgB'
+        };
+
+        // ============ DOM Elements ============
+        const voiceOrb = document.getElementById('voiceOrb');
+        const micBtn = document.getElementById('micBtn');
+        const closeBtn = document.getElementById('closeBtn');
+        const statusText = document.getElementById('statusText');
+        const transcriptContainer = document.getElementById('transcriptContainer');
+        const dynamicIsland = document.getElementById('dynamicIsland');
+        const toast = document.getElementById('toast');
+        const settingsBtn = document.getElementById('settingsBtn');
+        const settingsPanel = document.getElementById('settingsPanel');
+        const serverUrlInput = document.getElementById('serverUrl');
+        const voiceSelect = document.getElementById('voiceSelect');
+        const timeDisplay = document.getElementById('timeDisplay');
+
+        // ============ State ============
+        let isListening = false;
+        let isProcessing = false;
+        let isSpeaking = false;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let currentAudio = null;
+
+        // ============ Utilities ============
+        function updateTime() {
+            const now = new Date();
+            timeDisplay.textContent = now.toLocaleTimeString('en-US', { 
+                hour: 'numeric', 
+                minute: '2-digit',
+                hour12: false 
+            });
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        function showToast(message, type = '') {
+            toast.textContent = message;
+            toast.className = `toast visible ${type}`;
+            setTimeout(() => {
+                toast.classList.remove('visible');
+            }, 3000);
+        }
+
+        function showStatus(text) {
+            statusText.textContent = text;
+            statusText.classList.add('visible');
+        }
+
+        function addTranscript(text, role = 'user') {
+            const div = document.createElement('div');
+            div.className = `transcript ${role}`;
+            div.innerHTML = `
+                <div class="transcript-label">${role === 'user' ? 'You' : 'Assistant'}</div>
+                <div>${text}</div>
+            `;
+            transcriptContainer.appendChild(div);
+            
+            // Trigger animation
+            requestAnimationFrame(() => {
+                div.classList.add('visible');
+            });
+            
+            // Scroll to bottom
+            transcriptContainer.scrollTop = transcriptContainer.scrollHeight;
+            
+            // Keep only last 4 messages
+            while (transcriptContainer.children.length > 4) {
+                transcriptContainer.removeChild(transcriptContainer.firstChild);
+            }
+        }
+
+        function clearTranscripts() {
+            transcriptContainer.innerHTML = '';
+        }
+
+        function setOrbState(state) {
+            voiceOrb.classList.remove('listening', 'processing', 'speaking');
+            if (state) {
+                voiceOrb.classList.add(state);
+            }
+        }
+
+        // ============ Audio Recording ============
+        async function startRecording() {
+            try {
+                // Check if we're in a secure context
+                if (!window.isSecureContext) {
+                    console.error('Not in secure context. URL:', window.location.href);
+                    showToast('Microphone requires HTTPS or localhost', 'error');
+                    showStatus('Use https:// or localhost');
+                    return;
+                }
+                
+                // Check if mediaDevices is available
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    console.error('MediaDevices API not available');
+                    console.error('navigator.mediaDevices:', navigator.mediaDevices);
+                    showToast('Microphone not supported in this browser/context', 'error');
+                    showStatus('Try: http://localhost:8000');
+                    return;
+                }
+                
+                console.log('Requesting microphone access...');
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        sampleRate: 44100
+                    }
+                });
+                
+                console.log('Microphone access granted');
+                
+                // Check supported mime types
+                const mimeTypes = [
+                    'audio/webm;codecs=opus',
+                    'audio/webm',
+                    'audio/mp4',
+                    'audio/ogg;codecs=opus'
+                ];
+                
+                let selectedMimeType = '';
+                for (const mimeType of mimeTypes) {
+                    if (MediaRecorder.isTypeSupported(mimeType)) {
+                        selectedMimeType = mimeType;
+                        break;
+                    }
+                }
+                
+                console.log('Using MIME type:', selectedMimeType);
+                
+                mediaRecorder = new MediaRecorder(stream, {
+                    mimeType: selectedMimeType || undefined
+                });
+                
+                audioChunks = [];
+                
+                mediaRecorder.ondataavailable = (event) => {
+                    console.log('Data available:', event.data.size, 'bytes');
+                    if (event.data.size > 0) {
+                        audioChunks.push(event.data);
+                    }
+                };
+                
+                mediaRecorder.onstop = async () => {
+                    console.log('Recording stopped, chunks:', audioChunks.length);
+                    const audioBlob = new Blob(audioChunks, { type: selectedMimeType || 'audio/webm' });
+                    console.log('Created blob:', audioBlob.size, 'bytes');
+                    stream.getTracks().forEach(track => track.stop());
+                    await processAudio(audioBlob);
+                };
+                
+                // Request data every second to ensure we capture audio
+                mediaRecorder.start(1000);
+                isListening = true;
+                micBtn.classList.add('active');
+                setOrbState('listening');
+                showStatus('Listening...');
+                
+            } catch (error) {
+                console.error('Microphone error:', error);
+                if (error.name === 'NotAllowedError') {
+                    showToast('Microphone permission denied', 'error');
+                } else if (error.name === 'NotFoundError') {
+                    showToast('No microphone found', 'error');
+                } else {
+                    showToast('Could not access microphone: ' + error.message, 'error');
+                }
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+                isListening = false;
+                micBtn.classList.remove('active');
+            }
+        }
+
+        // ============ API Communication ============
+        async function processAudio(audioBlob) {
+            isProcessing = true;
+            setOrbState('processing');
+            showStatus('Processing...');
+            
+            try {
+                console.log('Audio blob size:', audioBlob.size);
+                console.log('Audio blob type:', audioBlob.type);
+                
+                if (audioBlob.size === 0) {
+                    throw new Error('Empty audio recording');
+                }
+                
+                // Determine file extension based on mime type
+                let extension = 'webm';
+                if (audioBlob.type.includes('mp4')) extension = 'mp4';
+                else if (audioBlob.type.includes('ogg')) extension = 'ogg';
+                else if (audioBlob.type.includes('wav')) extension = 'wav';
+                
+                const formData = new FormData();
+                formData.append('audio', audioBlob, `recording.${extension}`);
+                formData.append('voice_id', config.voiceId);
+                
+                console.log('Sending to:', `${config.serverUrl}/api/voice-to-voice`);
+                
+                const response = await fetch(`${config.serverUrl}/api/voice-to-voice`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('Server error response:', errorText);
+                    throw new Error(`Server error: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                console.log('Response data:', data);
+                console.log('User text:', data.user_text);
+                console.log('AI text:', data.ai_text);
+                console.log('Audio URL:', data.audio_url);
+                
+                // Check for errors
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                // Show transcription
+                if (data.user_text) {
+                    console.log('Adding user transcript');
+                    addTranscript(data.user_text, 'user');
+                }
+                
+                // Show AI response
+                if (data.ai_text) {
+                    console.log('Adding AI transcript');
+                    addTranscript(data.ai_text, 'assistant');
+                }
+                
+                // Play audio response
+                if (data.audio_url) {
+                    const fullAudioUrl = `${config.serverUrl}${data.audio_url}`;
+                    console.log('Full audio URL:', fullAudioUrl);
+                    try {
+                        await playAudio(fullAudioUrl);
+                    } catch (audioError) {
+                        console.error('Audio playback failed:', audioError);
+                        showToast('Audio playback failed', 'error');
+                    }
+                }
+                
+                dynamicIsland.classList.add('connected');
+                dynamicIsland.classList.remove('error');
+                
+            } catch (error) {
+                console.error('Processing error:', error);
+                showToast('Could not process audio: ' + error.message, 'error');
+                dynamicIsland.classList.remove('connected');
+                dynamicIsland.classList.add('error');
+                
+                // Fallback to browser speech synthesis
+                fallbackResponse();
+            } finally {
+                isProcessing = false;
+                setOrbState(null);
+                showStatus('Tap the microphone to continue');
+            }
+        }
+
+        async function playAudio(url) {
+            console.log('Playing audio from:', url);
+            return new Promise((resolve, reject) => {
+                isSpeaking = true;
+                setOrbState('speaking');
+                showStatus('Speaking...');
+                
+                currentAudio = new Audio(url);
+                
+                currentAudio.onloadeddata = () => {
+                    console.log('Audio loaded successfully');
+                };
+                
+                currentAudio.onended = () => {
+                    console.log('Audio playback ended');
+                    isSpeaking = false;
+                    setOrbState(null);
+                    showStatus('Tap the microphone to continue');
+                    resolve();
+                };
+                
+                currentAudio.onerror = (error) => {
+                    console.error('Audio playback error:', error);
+                    console.error('Audio error code:', currentAudio.error?.code);
+                    console.error('Audio error message:', currentAudio.error?.message);
+                    isSpeaking = false;
+                    setOrbState(null);
+                    showStatus('Audio playback failed');
+                    reject(error);
+                };
+                
+                currentAudio.play()
+                    .then(() => {
+                        console.log('Audio playback started');
+                    })
+                    .catch(err => {
+                        console.error('Audio play() error:', err);
+                        isSpeaking = false;
+                        setOrbState(null);
+                        reject(err);
+                    });
+            });
+        }
+
+        function stopAudio() {
+            if (currentAudio) {
+                currentAudio.pause();
+                currentAudio = null;
+                isSpeaking = false;
+                setOrbState(null);
+            }
+        }
+
+        // ============ Fallback Response ============
+        function fallbackResponse() {
+            const responses = [
+                "I'm having trouble connecting to the server. Please check your connection.",
+                "It seems the server isn't responding. Make sure it's running on the configured URL.",
+                "Connection issue detected. Please verify the server is active."
+            ];
+            
+            const response = responses[Math.floor(Math.random() * responses.length)];
+            addTranscript(response, 'assistant');
+            
+            // Use browser TTS as fallback
+            if ('speechSynthesis' in window) {
+                isSpeaking = true;
+                setOrbState('speaking');
+                showStatus('Speaking...');
+                
+                const utterance = new SpeechSynthesisUtterance(response);
+                utterance.onend = () => {
+                    isSpeaking = false;
+                    setOrbState(null);
+                    showStatus('Tap the microphone to continue');
+                };
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        // ============ Check Server Connection ============
+        async function checkServerConnection() {
+            try {
+                const response = await fetch(`${config.serverUrl}/api/health`);
+                if (response.ok) {
+                    dynamicIsland.classList.add('connected');
+                    dynamicIsland.classList.remove('error');
+                    return true;
+                }
+            } catch (error) {
+                console.log('Server not reachable:', error.message);
+            }
+            dynamicIsland.classList.remove('connected');
+            return false;
+        }
+
+        // ============ Reset Conversation ============
+        async function resetConversation() {
+            try {
+                await fetch(`${config.serverUrl}/api/reset`, {
+                    method: 'POST'
+                });
+            } catch (error) {
+                console.log('Could not reset conversation on server');
+            }
+        }
+
+        // ============ Event Listeners ============
+        micBtn.addEventListener('click', () => {
+            if (isProcessing || isSpeaking) {
+                stopAudio();
+                return;
+            }
+            
+            if (isListening) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        });
+
+        closeBtn.addEventListener('click', async () => {
+            stopRecording();
+            stopAudio();
+            clearTranscripts();
+            setOrbState(null);
+            showStatus('Session ended');
+            
+            // Reset conversation on server
+            await resetConversation();
+            
+            setTimeout(() => {
+                showStatus('Tap the microphone to start');
+            }, 1500);
+        });
+
+        settingsBtn.addEventListener('click', () => {
+            settingsPanel.classList.toggle('visible');
+        });
+
+        // Close settings when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!settingsPanel.contains(e.target) && !settingsBtn.contains(e.target)) {
+                settingsPanel.classList.remove('visible');
+            }
+        });
+
+        serverUrlInput.addEventListener('change', () => {
+            config.serverUrl = serverUrlInput.value.replace(/\/$/, ''); // Remove trailing slash
+            checkServerConnection();
+        });
+
+        voiceSelect.addEventListener('change', () => {
+            config.voiceId = voiceSelect.value;
+        });
+
+        // Click on orb to start/stop
+        voiceOrb.addEventListener('click', () => {
+            micBtn.click();
+        });
+
+        // ============ Initialize ============
+        async function init() {
+            console.log('Initializing voice assistant...');
+            console.log('Current URL:', window.location.href);
+            console.log('Is secure context:', window.isSecureContext);
+            console.log('Protocol:', window.location.protocol);
+            console.log('Hostname:', window.location.hostname);
+            
+            // Warn if not in secure context
+            if (!window.isSecureContext) {
+                console.warn('WARNING: Not in a secure context! Microphone will not work.');
+                console.warn('Access via http://localhost:8000 instead');
+                showToast('Use http://localhost:8000 for microphone', 'error');
+            }
+            
+            // Load saved settings from localStorage
+            const savedUrl = localStorage.getItem('voiceAssistant_serverUrl');
+            const savedVoice = localStorage.getItem('voiceAssistant_voiceId');
+            
+            if (savedUrl) {
+                config.serverUrl = savedUrl;
+                serverUrlInput.value = savedUrl;
+            }
+            
+            console.log('Using server URL:', config.serverUrl);
+            
+            if (savedVoice) {
+                config.voiceId = savedVoice;
+                voiceSelect.value = savedVoice;
+            }
+            
+            showStatus('Connecting to server...');
+            
+            const connected = await checkServerConnection();
+            
+            if (connected) {
+                showStatus('Tap the microphone to start');
+                showToast('Connected to server', 'success');
+            } else {
+                showStatus('Server offline - check settings');
+                showToast('Server not available', 'error');
+            }
+        }
+
+        // Save settings on change
+        serverUrlInput.addEventListener('change', () => {
+            localStorage.setItem('voiceAssistant_serverUrl', config.serverUrl);
+        });
+        
+        voiceSelect.addEventListener('change', () => {
+            localStorage.setItem('voiceAssistant_voiceId', config.voiceId);
+        });
+
+        init();
+    </script>
+</body>
+</html>
